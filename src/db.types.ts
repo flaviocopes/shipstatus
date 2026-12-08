@@ -46,6 +46,7 @@ export type Database = {
       }
       status_updates: {
         Row: {
+          archived_at: string | null
           channel: string
           created_at: string
           id: number
@@ -59,6 +60,7 @@ export type Database = {
           version: string | null
         }
         Insert: {
+          archived_at?: string | null
           channel: string
           created_at?: string
           id?: never
@@ -72,6 +74,7 @@ export type Database = {
           version?: string | null
         }
         Update: {
+          archived_at?: string | null
           channel?: string
           created_at?: string
           id?: never
