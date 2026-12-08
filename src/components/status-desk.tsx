@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type {
@@ -8,8 +9,30 @@ import type {
   StatusUpdate,
   UpdateKind,
 } from "@/data/status";
+import { backend, isBackendConfigured } from "@/lib/backend";
 
 type FilterKind = "all" | UpdateKind;
+
+type DbServiceRow = {
+  id: string;
+  code: string;
+  name: string;
+  uptime: string;
+  latency: string;
+  state: "online" | "degraded" | "outage";
+  sort_order: number;
+};
+
+type DbUpdateRow = {
+  id: number;
+  kind: UpdateKind;
+  version: string | null;
+  channel: string;
+  title: string;
+  summary: string;
+  resolved: boolean;
+  created_at: string;
+};
 
 function formatShortDate(iso: string) {
   const date = new Date(iso);
@@ -38,16 +61,84 @@ function tagStyle(update: StatusUpdate) {
 }
 
 export function StatusDesk({
-  services,
-  updates,
-  modeLabel = "STATIC JSON",
+  initialServices,
+  initialUpdates,
 }: {
-  services: ServiceChannel[];
-  updates: StatusUpdate[];
-  modeLabel?: string;
+  initialServices: ServiceChannel[];
+  initialUpdates: StatusUpdate[];
 }) {
+  const [services, setServices] = useState<ServiceChannel[]>(initialServices);
+  const [updates, setUpdates] = useState<StatusUpdate[]>(initialUpdates);
+  const [sourceLabel, setSourceLabel] = useState<string>(
+    isBackendConfigured() ? "CONNECTING PG 17..." : "STATIC JSON"
+  );
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string>("all");
   const [filter, setFilter] = useState<FilterKind>("all");
+
+  useEffect(() => {
+    if (!isBackendConfigured()) return;
+    let active = true;
+
+    async function load() {
+      const client = backend();
+      const [svcRes, updRes, sessionRes] = await Promise.all([
+        client
+          .from("services")
+          .select("id, code, name, uptime, latency, state, sort_order")
+          .order("sort_order", { ascending: true }),
+        client
+          .from("status_updates")
+          .select(
+            "id, kind, version, channel, title, summary, resolved, created_at"
+          )
+          .eq("published", true)
+          .order("created_at", { ascending: false }),
+        client.auth.getSession(),
+      ]);
+
+      if (!active) return;
+
+      if (!svcRes.error && svcRes.data && svcRes.data.length > 0) {
+        setServices(
+          (svcRes.data as DbServiceRow[]).map((s) => ({
+            id: s.id,
+            code: s.code,
+            name: s.name,
+            uptime: s.uptime,
+            latency: s.latency,
+            state: s.state,
+          }))
+        );
+      }
+
+      if (!updRes.error && updRes.data) {
+        setUpdates(
+          (updRes.data as DbUpdateRow[]).map((u) => ({
+            id: u.id,
+            kind: u.kind,
+            version: u.version,
+            channel: u.channel,
+            title: u.title,
+            summary: u.summary,
+            resolved: u.resolved,
+            createdAt: u.created_at,
+          }))
+        );
+        setSourceLabel("POSTGRES 17");
+      }
+
+      setSignedInEmail(sessionRes.data?.session?.user?.email ?? null);
+    }
+
+    load().catch(() => {
+      if (active) setSourceLabel("STATIC FALLBACK");
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const onlineCount = services.filter((s) => s.state === "online").length;
   const selectedService = services.find((s) => s.id === selectedId);
@@ -82,7 +173,7 @@ export function StatusDesk({
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 text-[11px] tracking-[0.06em] text-[#5c5b55]">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] tracking-[0.06em] text-[#5c5b55]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#1d1e22]">
               <span
                 className={`size-2 rounded-full ${
@@ -95,8 +186,16 @@ export function StatusDesk({
             </span>
             <span className="text-[#b8b4a8]">·</span>
             <span className="rounded border border-[#ccc8bc] bg-[#e4e1d8] px-2 py-0.5 text-[10px] font-semibold text-[#26272b]">
-              SOURCE: {modeLabel}
+              {sourceLabel}
             </span>
+            {isBackendConfigured() && (
+              <Link
+                href={signedInEmail ? "/dashboard" : "/login"}
+                className="rounded border border-[#b93d08] bg-[#e85616] px-2.5 py-0.5 text-[10px] font-bold tracking-[0.06em] text-white transition-colors hover:bg-[#dc4a0c]"
+              >
+                {signedInEmail ? "CONSOLE ↗" : "SIGN IN ↗"}
+              </Link>
+            )}
           </div>
         </header>
 
@@ -131,7 +230,9 @@ export function StatusDesk({
                       {svc.name}
                     </div>
                     <div className="mt-0.5 text-[11px] tracking-[0.04em] text-[#6d6b63]">
-                      {svc.uptime} · {svc.latency}
+                      {svc.state === "online"
+                        ? `${svc.uptime} · ${svc.latency}`
+                        : `STATE: ${svc.state.toUpperCase()}`}
                     </div>
                   </div>
 
@@ -159,13 +260,13 @@ export function StatusDesk({
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#232825] pb-2.5 text-[11px] tracking-[0.08em] text-[var(--oled-phosphor)]">
               <span>{oledTitle}</span>
-              <span>NEXT.JS + AWS AMPLIFY</span>
+              <span>RLS: ANON PUBLIC READ</span>
             </div>
 
             {visibleUpdates.length === 0 ? (
               <div className="py-5 text-xs text-[#7e8d84]">
-                NO UPDATES MATCH THE ACTIVE FILTER. PRESS [F1] TO SHOW ALL
-                ENTRIES.
+                NO PUBLISHED UPDATES YET. SIGN IN AT /LOGIN TO PUBLISH THE FIRST
+                STATUS ENTRY.
               </div>
             ) : (
               <div className="flex flex-col gap-3">
