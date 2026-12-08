@@ -8,10 +8,11 @@ import type {
   ServiceChannel,
   StatusUpdate,
   UpdateKind,
+  UpdateSeverity,
 } from "@/data/status";
 import { backend, isBackendConfigured } from "@/lib/backend";
 
-type FilterKind = "all" | UpdateKind;
+type FilterKind = "all" | UpdateKind | "critical";
 
 type DbServiceRow = {
   id: string;
@@ -26,6 +27,7 @@ type DbServiceRow = {
 type DbUpdateRow = {
   id: number;
   kind: UpdateKind;
+  severity: UpdateSeverity;
   version: string | null;
   channel: string;
   title: string;
@@ -90,7 +92,7 @@ export function StatusDesk({
         client
           .from("status_updates")
           .select(
-            "id, kind, version, channel, title, summary, resolved, created_at"
+            "id, kind, severity, version, channel, title, summary, resolved, created_at"
           )
           .eq("published", true)
           .order("created_at", { ascending: false }),
@@ -117,6 +119,7 @@ export function StatusDesk({
           (updRes.data as DbUpdateRow[]).map((u) => ({
             id: u.id,
             kind: u.kind,
+            severity: u.severity,
             version: u.version,
             channel: u.channel,
             title: u.title,
@@ -148,7 +151,12 @@ export function StatusDesk({
       const matchesChannel =
         selectedId === "all" ||
         (selectedService && u.channel === selectedService.name);
-      const matchesKind = filter === "all" || u.kind === filter;
+      const matchesKind =
+        filter === "all"
+          ? true
+          : filter === "critical"
+            ? u.severity === "critical"
+            : u.kind === filter;
       return matchesChannel && matchesKind;
     });
   }, [updates, selectedId, selectedService, filter]);
@@ -284,6 +292,11 @@ export function StatusDesk({
                           >
                             {tag.label}
                           </span>
+                          {item.severity === "critical" && (
+                            <span className="rounded border border-[#7a2a36] bg-[#2a1418] px-1.5 py-0.5 text-[10px] font-bold tracking-[0.06em] text-[#ff7086]">
+                              CRITICAL
+                            </span>
+                          )}
                           <span className="text-[11px] text-[#849389]">
                             [
                             {item.version
@@ -316,6 +329,7 @@ export function StatusDesk({
                   { id: "release", label: "[F2] RELEASES" },
                   { id: "incident", label: "[F3] INCIDENTS" },
                   { id: "maintenance", label: "[F4] MAINT" },
+                  { id: "critical", label: "[F5] CRITICAL" },
                 ] as const
               ).map((key) => {
                 const active = filter === key.id;

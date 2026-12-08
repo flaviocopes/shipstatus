@@ -10,10 +10,12 @@ export type ServiceChannel = {
 };
 
 export type UpdateKind = "release" | "incident" | "maintenance";
+export type UpdateSeverity = "low" | "normal" | "critical";
 
 export type StatusUpdate = {
   id: number;
   kind: UpdateKind;
+  severity?: UpdateSeverity;
   version?: string | null;
   channel: string;
   title: string;
