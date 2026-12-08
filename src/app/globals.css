@@ -1,26 +1,152 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* MK-1 Hardware Desk Theme — mapped onto shadcn/ui tokens */
+:root {
+  --background: #17181c;
+  --foreground: #1b1c1f;
+  --card: #f8f7f3;
+  --card-foreground: #1b1c1f;
+  --popover: #fcfbf8;
+  --popover-foreground: #1b1c1f;
+  --primary: #e85616;
+  --primary-foreground: #ffffff;
+  --secondary: #e8e5dc;
+  --secondary-foreground: #242528;
+  --muted: #ece9e0;
+  --muted-foreground: #6b6961;
+  --accent: #e4e1d8;
+  --accent-foreground: #1b1c1f;
+  --destructive: #dc3848;
+  --border: #d6d3c9;
+  --input: #cbc7bb;
+  --ring: #e85616;
+  --radius: 0.65rem;
+
+  --chassis: #f1efe9;
+  --chassis-bar: #edeae2;
+  --oled-bg: #101211;
+  --oled-border: #262927;
+  --oled-phosphor: #6b9e7e;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-mono);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.mk-chassis {
+  background: var(--chassis);
+  border: 1px solid #d5d2c8;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.85) inset,
+    0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.mk-module {
+  background: var(--card);
+  border: 1px solid #d9d6cc;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.mk-module-active {
+  background: #fcfbf8;
+  border-color: #e85616;
+  box-shadow:
+    0 0 0 1px #e85616,
+    0 3px 12px rgba(232, 86, 22, 0.14);
+}
+
+.mk-btn-stone {
+  background: linear-gradient(180deg, #eeece4 0%, #e1ded4 100%);
+  border: 1px solid #c6c2b6;
+  color: #242528;
+  box-shadow:
+    0 2px 0 #c1bdb0,
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.mk-btn-stone:hover {
+  background: linear-gradient(180deg, #f3f1ea 0%, #e7e4db 100%);
+}
+.mk-btn-stone:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #c1bdb0;
+}
+
+.mk-btn-orange {
+  background: linear-gradient(180deg, #f16320 0%, #dc4a0c 100%);
+  border: 1px solid #b93d08;
+  color: #ffffff;
+  box-shadow:
+    0 2px 0 #a33305,
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.mk-btn-orange:hover {
+  background: linear-gradient(180deg, #f56c2c 0%, #e35012 100%);
+}
+.mk-btn-orange:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #a33305;
+}
+
+.mk-oled {
+  background: var(--oled-bg);
+  color: #e5e9e5;
+  border: 2px solid var(--oled-border);
+  box-shadow:
+    inset 0 2px 12px rgba(0, 0, 0, 0.78),
+    0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.mk-led-online {
+  background: #22a84d;
+  box-shadow: 0 0 0 3px rgba(34, 168, 77, 0.18);
+}
+
+.mk-led-degraded {
+  background: #e6951a;
+  box-shadow: 0 0 0 3px rgba(230, 149, 26, 0.22);
+}
+
+.mk-led-outage {
+  background: #dc3848;
+  box-shadow: 0 0 0 3px rgba(220, 56, 72, 0.24);
 }
