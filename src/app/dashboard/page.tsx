@@ -16,7 +16,12 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import type { ServiceChannel, StatusUpdate, UpdateKind } from "@/data/status";
+import type {
+  ServiceChannel,
+  StatusUpdate,
+  UpdateKind,
+  UpdateSeverity,
+} from "@/data/status";
 import { backend } from "@/lib/backend";
 
 type DbServiceRow = {
@@ -33,6 +38,7 @@ type DbUpdateRow = {
   id: number;
   owner_id: string;
   kind: UpdateKind;
+  severity: UpdateSeverity;
   version: string | null;
   channel: string;
   title: string;
@@ -61,6 +67,7 @@ export default function DashboardPage() {
 
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<UpdateKind>("release");
+  const [severity, setSeverity] = useState<UpdateSeverity>("normal");
   const [channel, setChannel] = useState("WEB APP");
   const [version, setVersion] = useState("v2.5.0");
   const [summary, setSummary] = useState("");
@@ -80,7 +87,7 @@ export default function DashboardPage() {
       client
         .from("status_updates")
         .select(
-          "id, owner_id, kind, version, channel, title, summary, published, resolved, created_at"
+          "id, owner_id, kind, severity, version, channel, title, summary, published, resolved, created_at"
         )
         .order("created_at", { ascending: false }),
     ]);
@@ -107,6 +114,7 @@ export default function DashboardPage() {
         id: u.id,
         ownerId: u.owner_id,
         kind: u.kind,
+        severity: u.severity,
         version: u.version,
         channel: u.channel,
         title: u.title,
@@ -181,6 +189,7 @@ export default function DashboardPage() {
         .from("status_updates")
         .insert({
           kind,
+          severity,
           version: version.trim() || null,
           channel,
           title: title.trim(),
@@ -411,7 +420,7 @@ export default function DashboardPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-3 gap-2">
                 <div className="flex flex-col gap-1">
                   <Label className="text-[10px] font-bold tracking-[0.06em] text-[#66645c] uppercase">
                     Type
@@ -429,6 +438,27 @@ export default function DashboardPage() {
                       <SelectItem value="release">RELEASE</SelectItem>
                       <SelectItem value="incident">INCIDENT</SelectItem>
                       <SelectItem value="maintenance">MAINT</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <Label className="text-[10px] font-bold tracking-[0.06em] text-[#66645c] uppercase">
+                    Severity
+                  </Label>
+                  <Select
+                    value={severity}
+                    onValueChange={(v) => {
+                      if (v) setSeverity(v as UpdateSeverity);
+                    }}
+                  >
+                    <SelectTrigger className="h-8 w-full bg-white text-xs text-[#1b1c1f]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="low">LOW</SelectItem>
+                      <SelectItem value="normal">NORMAL</SelectItem>
+                      <SelectItem value="critical">CRITICAL</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

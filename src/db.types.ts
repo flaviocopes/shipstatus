@@ -53,6 +53,7 @@ export type Database = {
           owner_id: string
           published: boolean
           resolved: boolean
+          severity: string
           summary: string
           title: string
           version: string | null
@@ -65,6 +66,7 @@ export type Database = {
           owner_id?: string
           published?: boolean
           resolved?: boolean
+          severity?: string
           summary: string
           title: string
           version?: string | null
@@ -77,6 +79,7 @@ export type Database = {
           owner_id?: string
           published?: boolean
           resolved?: boolean
+          severity?: string
           summary?: string
           title?: string
           version?: string | null
