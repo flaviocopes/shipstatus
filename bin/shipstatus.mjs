@@ -15,6 +15,8 @@ const VERSION = pkg.version;
 const CONFIG_DIR = join(homedir(), ".config", "shipstatus");
 const CONFIG_PATH = join(CONFIG_DIR, "config.json");
 const PROBES_PATH = join(CONFIG_DIR, "probes.json");
+const HISTORY_PATH = join(CONFIG_DIR, "history.json");
+const MAX_HISTORY_SAMPLES = 200;
 
 const DEFAULT_PROD_URL = "https://shipstatus.backend.amplify.app";
 const DEFAULT_LOCAL_URL = "http://localhost:3001";
@@ -58,8 +60,8 @@ const MANIFEST = {
       command: "shipstatus demo degraded",
     },
     {
-      description: "Run live HTTP health checks against real app URLs and push latency and status to ShipStatus",
-      command: "shipstatus probe --post-on-change --json",
+      description: "Run live HTTP health checks against real app URLs with rolling uptime and optional watch loop",
+      command: "shipstatus probe --post-on-change --watch 60",
     },
     {
       description: "Target the local Docker Amplify stack instead of production",
@@ -67,6 +69,14 @@ const MANIFEST = {
     },
   ],
   changelog: [
+    {
+      version: "1.1.0",
+      date: "2026-12-09",
+      changes: [
+        "Added rolling uptime calculation persisted in ~/.config/shipstatus/history.json during probe runs (--keep-uptime to skip)",
+        "Added --watch [seconds] continuous probing mode to shipstatus probe",
+      ],
+    },
     {
       version: "1.0.1",
       date: "2026-12-09",
@@ -118,7 +128,7 @@ Commands:
   delete <id>                    Delete a status update by ID
   push                           Batch-push JSON { services, updates } via --file <path> or stdin
   demo <scenario>                Push simulated data: normal | degraded | outage | release | reset
-  probe                          Probe live HTTP endpoints and push measured latency/state (--config, --map id=url, --post-on-change, --upsert, --dry-run)
+  probe                          Probe live HTTP endpoints and push measured latency/uptime/state (--config, --map id=url, --post-on-change, --keep-uptime, --watch [sec], --upsert, --dry-run)
   config show|init               Show or initialize ~/.config/shipstatus/config.json and probes.json
   help                           Show this help text
 
@@ -166,6 +176,7 @@ function parseArgs(argv) {
           "reopen",
           "dry-run",
           "post-on-change",
+          "keep-uptime",
           "upsert",
           "force",
         ]);
@@ -740,38 +751,52 @@ async function probeEndpoint(spec, timeoutMs = 8000) {
   }
 }
 
-async function cmdProbe(flags, multi) {
-  let probes =
-    (flags.config ? readJsonIfExists(String(flags.config)) : null) ||
-    readJsonIfExists(PROBES_PATH) ||
-    structuredClone(DEFAULT_PROBES);
+function computeRollingUptime(history, probeResult, persist) {
+  const prev = Array.isArray(history[probeResult.id]) ? history[probeResult.id] : [];
+  const next = [
+    ...prev,
+    {
+      ts: new Date().toISOString(),
+      ok: probeResult.ok,
+      state: probeResult.state,
+      elapsedMs: probeResult.elapsedMs,
+    },
+  ].slice(-MAX_HISTORY_SAMPLES);
 
-  if (multi.map?.length) {
-    const overrides = new Map();
-    for (const pair of multi.map) {
-      const idx = pair.indexOf("=");
-      if (idx === -1) throw new Error(`Invalid --map "${pair}". Expected id=https://url`);
-      overrides.set(pair.slice(0, idx), pair.slice(idx + 1));
-    }
-    probes = probes.map((p) => (overrides.has(p.id) ? { ...p, url: overrides.get(p.id) } : p));
-    for (const [id, url] of overrides.entries()) {
-      if (!probes.some((p) => p.id === id)) {
-        probes.push({ id, code: "CH 05", name: id.toUpperCase(), url, expectStatus: [200], degradedMs: 2000 });
-      }
-    }
+  if (persist) {
+    history[probeResult.id] = next;
   }
 
-  const results = await Promise.all(probes.map((p) => probeEndpoint(p)));
+  const okCount = next.filter((s) => s.ok).length;
+  const pct = (okCount / next.length) * 100;
+  const decimals = next.length >= 100 && okCount < next.length ? 2 : 1;
+  return { uptime: `${pct.toFixed(decimals)}%`, samples: next.length };
+}
+
+async function runProbeOnce(probes, flags) {
+  const rawResults = await Promise.all(probes.map((p) => probeEndpoint(p)));
+  const history = readJsonIfExists(HISTORY_PATH) || {};
+  const persistHistory = !flags["dry-run"];
+
+  const results = rawResults.map((r) => {
+    const rolling = computeRollingUptime(history, r, persistHistory);
+    return { ...r, uptime: rolling.uptime, samples: rolling.samples };
+  });
 
   if (flags["dry-run"]) {
     output({ dryRun: true, probes: results }, Boolean(flags.json), ({ probes: list }) => {
       console.log("DRY RUN (no changes written)\n");
       for (const p of list) {
-        console.log(`  ${pad(p.id, 10)} ${pad(p.state.toUpperCase(), 9)} ${pad(p.latency, 9)} HTTP ${p.httpStatus ?? "ERR"}  ${p.url}`);
+        console.log(
+          `  ${pad(p.id, 10)} ${pad(p.state.toUpperCase(), 9)} ${pad(p.uptime, 8)} ${pad(p.latency, 9)} HTTP ${p.httpStatus ?? "ERR"}  ${p.url}`
+        );
       }
     });
     return;
   }
+
+  mkdirSync(CONFIG_DIR, { recursive: true });
+  writeFileSync(HISTORY_PATH, JSON.stringify(history, null, 2) + "\n");
 
   const conn = resolveTarget(flags);
   const { db, admin } = createBackendClients(conn);
@@ -789,6 +814,10 @@ async function cmdProbe(flags, multi) {
     if (!prev && !flags.upsert) {
       throw new Error(`Probe service "${p.id}" does not exist in services table. Pass --upsert to create it.`);
     }
+    const updatePatch = { state: p.state, latency: p.latency, updated_at: now };
+    if (!flags["keep-uptime"]) {
+      updatePatch.uptime = p.uptime;
+    }
     const writeRes = !prev
       ? await db
           .from("services")
@@ -797,7 +826,7 @@ async function cmdProbe(flags, multi) {
               id: p.id,
               code: p.code || `CH ${String(prevById.size + i + 1).padStart(2, "0")}`,
               name: p.name || p.id.toUpperCase(),
-              uptime: p.ok ? "100.0%" : "99.0%",
+              uptime: p.uptime,
               latency: p.latency,
               state: p.state,
               sort_order: p.sort_order ?? prevById.size + i + 1,
@@ -808,7 +837,7 @@ async function cmdProbe(flags, multi) {
           .select()
       : await db
           .from("services")
-          .update({ state: p.state, latency: p.latency, updated_at: now })
+          .update(updatePatch)
           .eq("id", p.id)
           .select();
     if (writeRes.error) throw new Error(`Updating ${p.id}: ${writeRes.error.message}`);
@@ -837,15 +866,66 @@ async function cmdProbe(flags, multi) {
     }
   }
 
-  output({ target: conn.target, probes: results, autoPosted }, Boolean(flags.json), (r) => {
-    console.log(`Probed ${r.probes.length} endpoint(s) and pushed to ${r.target}:\n`);
+  output({ target: conn.target, timestamp: now, probes: results, autoPosted }, Boolean(flags.json), (r) => {
+    console.log(`Probed ${r.probes.length} endpoint(s) and pushed to ${r.target} (${r.timestamp}):\n`);
     for (const p of r.probes) {
-      console.log(`  ${pad(p.id, 10)} ${pad(p.state.toUpperCase(), 9)} ${pad(p.latency, 9)} HTTP ${p.httpStatus ?? "ERR"}  ${p.url}`);
+      console.log(
+        `  ${pad(p.id, 10)} ${pad(p.state.toUpperCase(), 9)} ${pad(p.uptime, 8)} ${pad(p.latency, 9)} HTTP ${p.httpStatus ?? "ERR"}  ${p.url}`
+      );
     }
     if (r.autoPosted.length) {
       console.log(`\nAuto-posted ${r.autoPosted.length} state-change update(s).`);
     }
   });
+}
+
+async function cmdProbe(flags, multi) {
+  let probes =
+    (flags.config ? readJsonIfExists(String(flags.config)) : null) ||
+    readJsonIfExists(PROBES_PATH) ||
+    structuredClone(DEFAULT_PROBES);
+
+  if (multi.map?.length) {
+    const overrides = new Map();
+    for (const pair of multi.map) {
+      const idx = pair.indexOf("=");
+      if (idx === -1) throw new Error(`Invalid --map "${pair}". Expected id=https://url`);
+      overrides.set(pair.slice(0, idx), pair.slice(idx + 1));
+    }
+    probes = probes.map((p) => (overrides.has(p.id) ? { ...p, url: overrides.get(p.id) } : p));
+    for (const [id, url] of overrides.entries()) {
+      if (!probes.some((p) => p.id === id)) {
+        probes.push({ id, code: "CH 05", name: id.toUpperCase(), url, expectStatus: [200], degradedMs: 2000 });
+      }
+    }
+  }
+
+  if (!flags.watch) {
+    await runProbeOnce(probes, flags);
+    return;
+  }
+
+  const intervalSec = flags.watch === true ? 60 : Number(flags.watch);
+  if (!Number.isFinite(intervalSec) || intervalSec < 5) {
+    throw new Error(`Invalid --watch interval "${flags.watch}". Pass a number of seconds >= 5.`);
+  }
+
+  let stopped = false;
+  let sleepTimer = null;
+  const stop = () => {
+    stopped = true;
+    if (sleepTimer) clearTimeout(sleepTimer);
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+
+  while (!stopped) {
+    await runProbeOnce(probes, flags);
+    if (stopped) break;
+    await new Promise((resolveSleep) => {
+      sleepTimer = setTimeout(resolveSleep, intervalSec * 1000);
+    });
+  }
 }
 
 function cmdConfig(rest, flags) {

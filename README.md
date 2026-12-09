@@ -73,9 +73,10 @@ shipstatus demo outage
 shipstatus demo release
 shipstatus demo reset    # restores baseline channels and deletes [DEMO] updates
 
-# Run live HTTP health checks against real apps and push measured latency/state
+# Run live HTTP health checks against real apps (rolling uptime saved in ~/.config/shipstatus/history.json)
 shipstatus probe --dry-run
 shipstatus probe --post-on-change
+shipstatus probe --post-on-change --watch 60
 shipstatus probe --map web=https://flaviocopes.com/ --map api=https://support.flaviocopes.com/
 
 # Update one service channel or post an update directly

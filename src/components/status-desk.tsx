@@ -143,6 +143,53 @@ export function StatusDesk({
     };
   }, []);
 
+  useEffect(() => {
+    const filterByKey: Record<string, FilterKind> = {
+      F1: "all",
+      "1": "all",
+      F2: "release",
+      "2": "release",
+      F3: "incident",
+      "3": "incident",
+      F4: "maintenance",
+      "4": "maintenance",
+      F5: "critical",
+      "5": "critical",
+    };
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === "Escape") {
+        setSelectedId((prev) => {
+          if (prev !== "all") return "all";
+          setFilter("all");
+          return prev;
+        });
+        return;
+      }
+
+      const nextFilter = filterByKey[e.key];
+      if (nextFilter) {
+        if (e.key.startsWith("F")) e.preventDefault();
+        setFilter(nextFilter);
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const onlineCount = services.filter((s) => s.state === "online").length;
   const selectedService = services.find((s) => s.id === selectedId);
 
