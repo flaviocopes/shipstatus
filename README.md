@@ -43,6 +43,54 @@ aws amplifygen3 local db lint --level error
 aws amplifygen3 local stop
 ```
 
+## Local CLI (`shipstatus`)
+
+This repo includes an agent-ready CLI in [`bin/shipstatus.mjs`](./bin/shipstatus.mjs) for reading and pushing data to either production (`https://shipstatus.backend.amplify.app`) or your local Docker stack (`--target local`).
+
+It authenticates to cloud targets with AWS SigV4 (`service_role`) via `aws configure export-credentials --profile <name>` — no user passwords or long-lived tokens are stored on disk. For `--target local`, no AWS login is needed.
+
+### Install locally
+
+```bash
+chmod +x bin/shipstatus.mjs
+ln -sf "$(pwd)/bin/shipstatus.mjs" ~/.local/bin/shipstatus
+shipstatus config init
+```
+
+`shipstatus config init` creates `~/.config/shipstatus/config.json` (default target, AWS profile, and region) and `~/.config/shipstatus/probes.json` (URLs for live HTTP health checks).
+
+### Common commands
+
+```bash
+# Inspect current channels and updates
+shipstatus status
+shipstatus status --json
+shipstatus status --target local
+
+# Push simulated demo scenarios (great for demos and testing)
+shipstatus demo degraded
+shipstatus demo outage
+shipstatus demo release
+shipstatus demo reset    # restores baseline channels and deletes [DEMO] updates
+
+# Run live HTTP health checks against real apps and push measured latency/state
+shipstatus probe --dry-run
+shipstatus probe --post-on-change
+shipstatus probe --map web=https://flaviocopes.com/ --map api=https://support.flaviocopes.com/
+
+# Update one service channel or post an update directly
+shipstatus service set api --state degraded --latency 240MS --uptime 99.82%
+shipstatus post --kind release --channel "WEB APP" --version v2.6.0 --title "Faster builds" --summary "Cut cold starts in half."
+shipstatus update 4 --resolve --publish
+shipstatus delete 4
+
+# Batch-push JSON from a file or stdin (handy for agents and CI)
+echo '{"services":[{"id":"web","state":"online","latency":"38MS"}]}' | shipstatus push --json
+
+# Machine-readable capability manifest for coding agents
+shipstatus capabilities --json
+```
+
 ## Deploy to your own AWS account
 
 Sign in with the AWS CLI (pick one of the 9 supported Regions such as `us-east-1` or `eu-west-1`), change `"name"` in `amplify.jsonc` to your own app name, then create and deploy:
