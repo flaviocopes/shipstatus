@@ -59,6 +59,8 @@ shipstatus config init
 
 `shipstatus config init` creates `~/.config/shipstatus/config.json` (default target, AWS profile, and region) and `~/.config/shipstatus/probes.json` (URLs for live HTTP health checks).
 
+The default probes check the part of the stack each channel is named after: `WEB APP` loads the frontend, `PUBLIC API` runs a real anonymous Data API read with the publishable key, `DATABASE` calls the backend `/health` endpoint, and `WEBHOOKS` checks GitHub's status API (GitHub webhooks are what trigger Amplify deploys). Edit `probes.json` to point any channel at your own URLs.
+
 ### Common commands
 
 ```bash

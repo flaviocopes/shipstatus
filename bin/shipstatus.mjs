@@ -23,11 +23,16 @@ const DEFAULT_LOCAL_URL = "http://localhost:3001";
 const DEFAULT_PROFILE = "amplify-tutorial";
 const DEFAULT_REGION = "us-east-1";
 
+// Each channel checks the part of the stack it is named after:
+// - WEB APP: the Next.js frontend on Amplify Hosting
+// - PUBLIC API: a real anonymous Data API read (sends the publishable key, safe in browser code)
+// - DATABASE: the backend health endpoint
+// - WEBHOOKS: GitHub's status API, since GitHub webhooks are what trigger Amplify deploys
 const DEFAULT_PROBES = [
-  { id: "web", code: "CH 01", name: "WEB APP", url: "https://flaviocopes.com/", expectStatus: [200, 301, 302], degradedMs: 1800 },
-  { id: "api", code: "CH 02", name: "PUBLIC API", url: "https://support.flaviocopes.com/", expectStatus: [200, 301, 302], degradedMs: 1800 },
-  { id: "db", code: "CH 03", name: "DATABASE", url: "https://shipstatus.backend.amplify.app/health", expectStatus: [200], degradedMs: 1500 },
-  { id: "webhooks", code: "CH 04", name: "WEBHOOKS", url: "https://shipstatus.amplify.app/", expectStatus: [200], degradedMs: 1800 },
+  { id: "web", code: "CH 01", name: "WEB APP", url: "https://shipstatus.amplify.app/", expectStatus: [200], degradedMs: 1800 },
+  { id: "api", code: "CH 02", name: "PUBLIC API", url: "https://shipstatus.backend.amplify.app/rest/services?select=id&limit=1", auth: "publishable-key", expectStatus: [200], degradedMs: 1800 },
+  { id: "db", code: "CH 03", name: "DATABASE", url: "https://shipstatus.backend.amplify.app/health", expectStatus: [200], degradedMs: 5000 },
+  { id: "webhooks", code: "CH 04", name: "WEBHOOKS", url: "https://www.githubstatus.com/api/v2/status.json", expectStatus: [200], degradedMs: 1800 },
 ];
 
 const MANIFEST = {
@@ -69,6 +74,14 @@ const MANIFEST = {
     },
   ],
   changelog: [
+    {
+      version: "1.2.0",
+      date: "2026-12-09",
+      changes: [
+        "Default probes now check ShipStatus itself: the frontend, a real Data API read with the publishable key, the backend health endpoint, and GitHub's status API for webhooks",
+        "Probe specs accept auth: publishable-key and custom headers; a probe passes only on its expectStatus codes",
+      ],
+    },
     {
       version: "1.1.0",
       date: "2026-12-09",
@@ -705,7 +718,41 @@ async function cmdDemo(rest, flags) {
   );
 }
 
-async function probeEndpoint(spec, timeoutMs = 8000) {
+let cachedPublishableKey = null;
+
+function getPublishableKey(flags) {
+  if (cachedPublishableKey) return cachedPublishableKey;
+  if (process.env.SHIPSTATUS_PUBLISHABLE_KEY) {
+    cachedPublishableKey = process.env.SHIPSTATUS_PUBLISHABLE_KEY;
+    return cachedPublishableKey;
+  }
+  const conn = resolveTarget(flags);
+  const out = execFileSync(
+    "aws",
+    ["amplifygen3", "backend", "info", "--app", "shipstatus", "--env", "production", "--profile", conn.profile, "--region", conn.region, "--output", "json"],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+  );
+  cachedPublishableKey = JSON.parse(out).PublishableKey;
+  return cachedPublishableKey;
+}
+
+async function probeEndpoint(spec, flags = {}, timeoutMs = 8000) {
+  const headers = { "user-agent": `shipstatus-cli/${VERSION}`, ...(spec.headers || {}) };
+  if (spec.auth === "publishable-key") {
+    try {
+      headers.apikey = getPublishableKey(flags);
+    } catch (err) {
+      return {
+        ...spec,
+        ok: false,
+        httpStatus: null,
+        elapsedMs: 0,
+        latency: "NO KEY",
+        state: "degraded",
+        error: `Could not read the publishable key (set SHIPSTATUS_PUBLISHABLE_KEY or run aws login): ${err.message.split("\n")[0]}`,
+      };
+    }
+  }
   const start = performance.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -714,11 +761,11 @@ async function probeEndpoint(spec, timeoutMs = 8000) {
       method: spec.method || "GET",
       redirect: "follow",
       signal: controller.signal,
-      headers: { "user-agent": `shipstatus-cli/${VERSION}` },
+      headers,
     });
     const elapsedMs = Math.max(1, Math.round(performance.now() - start));
     const expected = spec.expectStatus || [200];
-    const ok = expected.includes(res.status) || (res.status >= 200 && res.status < 400);
+    const ok = expected.includes(res.status);
     const degradedMs = spec.degradedMs || 2000;
     let state = "online";
     if (!ok) {
@@ -774,7 +821,16 @@ function computeRollingUptime(history, probeResult, persist) {
 }
 
 async function runProbeOnce(probes, flags) {
-  const rawResults = await Promise.all(probes.map((p) => probeEndpoint(p)));
+  // Resolve the publishable key before timing anything: the lookup is synchronous
+  // and would otherwise inflate the latency of probes running in parallel.
+  if (probes.some((p) => p.auth === "publishable-key")) {
+    try {
+      getPublishableKey(flags);
+    } catch {
+      // probeEndpoint reports the missing key on the affected probe
+    }
+  }
+  const rawResults = await Promise.all(probes.map((p) => probeEndpoint(p, flags)));
   const history = readJsonIfExists(HISTORY_PATH) || {};
   const persistHistory = !flags["dry-run"];
 
