@@ -68,6 +68,14 @@ const MANIFEST = {
   ],
   changelog: [
     {
+      version: "1.0.1",
+      date: "2026-12-09",
+      changes: [
+        "Added --created-at support to post and created_at support to push for backfilling historical status entries",
+        "Added service delete <id> and --upsert support on probe for custom service channels",
+      ],
+    },
+    {
       version: "1.0.0",
       date: "2026-12-09",
       changes: [
@@ -105,7 +113,7 @@ Commands:
   service list                   List all service channels
   service set <id>               Update a service channel (--state, --latency, --uptime, --name, --code, --order, --upsert)
   service delete <id>            Remove a service channel by ID
-  post                           Publish a status update (--title, --summary, --kind, --severity, --channel, --version, --draft, --open)
+  post                           Publish a status update (--title, --summary, --kind, --severity, --channel, --version, --created-at, --draft, --open)
   update <id>                    Edit a status update (--publish|--draft, --resolve|--reopen, --severity, --title, --summary)
   delete <id>                    Delete a status update by ID
   push                           Batch-push JSON { services, updates } via --file <path> or stdin
@@ -455,6 +463,9 @@ async function cmdPost(flags) {
     published: !flags.draft,
     resolved: flags.open ? false : kind !== "incident",
   };
+  if (flags["created-at"]) {
+    row.created_at = String(flags["created-at"]);
+  }
 
   const { data, error } = await db.from("status_updates").insert(row).select();
   if (error) throw new Error(error.message);
@@ -540,6 +551,9 @@ async function cmdPush(flags) {
         published: u.published ?? true,
         resolved: u.resolved ?? (u.kind !== "incident"),
       };
+      if (u.created_at) {
+        row.created_at = u.created_at;
+      }
       const { data, error } = await db.from("status_updates").insert(row).select();
       if (error) throw new Error(`Update "${u.title}": ${error.message}`);
       if (data?.[0]) results.updatesCreated.push(data[0]);
