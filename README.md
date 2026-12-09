@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ShipStatus // MK-1
 
-## Getting Started
+A Next.js 16 + Tailwind CSS v4 + shadcn/ui status and release board built on [AWS Amplify](https://aws.amazon.com/amplify/) (`aws amplifygen3`) with managed PostgreSQL 17, Better Auth, and Postgres Row-Level Security (RLS).
 
-First, run the development server:
+- Live app: [shipstatus.amplify.app](https://shipstatus.amplify.app)
+- Tech stack: Next.js 16, React 19, Tailwind CSS v4, shadcn/ui, `@aws-amplifygen3/backend-client-js`, PostgreSQL 17, Better Auth
+
+## Run locally (zero AWS cost)
+
+You need Node.js 22.12+, the latest AWS CLI v2 (`aws amplifygen3`), and Docker, OrbStack, or Finch running.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/flaviocopes/shipstatus
+cd shipstatus
+npm install
+aws amplifygen3 local run
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`aws amplifygen3 local run` boots Postgres 17, Better Auth, the PostgREST Data API, the Amplify Local Console (`http://localhost:54323`), Mailpit (`http://localhost:8025`), applies all SQL files in `migrations/`, and starts `next dev` on `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Seed sample updates and a local maintainer account
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+In a second terminal while `local run` is active:
 
-## Learn More
+```bash
+printf %s "local-demo-pass-2026" | aws amplifygen3 local backend user create --email demo@shipstatus.dev --name "Flavio Demo"
+aws amplifygen3 local backend seed
+```
 
-To learn more about Next.js, take a look at the following resources:
+Now open:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `http://localhost:3000` to view the public status desk (anonymous callers see only published updates)
+- `http://localhost:3000/login` to sign in with `demo@shipstatus.dev` or sign up a second account to test RLS
+- `http://localhost:3000/dashboard` to toggle service channels and manage published and draft updates
+- `http://localhost:54323` for the Amplify Local Console
+- `http://localhost:8025` for Mailpit (captures local password reset emails)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Useful local commands
 
-## Deploy on Vercel
+```bash
+aws amplifygen3 local gen-types --output-file src/db.types.ts
+aws amplifygen3 local db lint --level error
+aws amplifygen3 local stop
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploy to your own AWS account
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Sign in with the AWS CLI (pick one of the 9 supported Regions such as `us-east-1` or `eu-west-1`), change `"name"` in `amplify.jsonc` to your own app name, then create and deploy:
+
+```bash
+aws login
+aws amplifygen3 create
+aws amplifygen3 deploy
+```
+
+> Note: `amplify.jsonc` leaves self-sign-up enabled so anyone trying the tutorial can test `/login`. For a real internal status page, set `"disableSignUp": true` under `backend.auth.emailAndPassword` or restrict `services_auth_update` to an `admins` table.
