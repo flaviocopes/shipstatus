@@ -34,7 +34,7 @@
 
 /* MK-1 Hardware Desk Theme — mapped onto shadcn/ui tokens */
 :root {
-  --background: #17181c;
+  --background: #f1efe9;
   --foreground: #1b1c1f;
   --card: #f8f7f3;
   --card-foreground: #1b1c1f;
@@ -73,11 +73,11 @@
 }
 
 .mk-chassis {
-  background: var(--chassis);
+  background: var(--card);
   border: 1px solid #d5d2c8;
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.85) inset,
-    0 18px 50px rgba(0, 0, 0, 0.45);
+    0 6px 24px rgba(27, 28, 31, 0.08);
 }
 
 .mk-module {

@@ -296,27 +296,26 @@ export default function DashboardPage() {
 
   if (checking) {
     return (
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
-        <div className="mk-chassis rounded-2xl p-6">
+      <div className="flex min-h-screen w-full flex-col bg-[var(--chassis)]">
+        <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-10">
           <div className="mk-oled rounded-xl p-6 text-center text-xs tracking-[0.08em] text-[var(--oled-phosphor)]">
             VERIFYING BETTER AUTH SESSION...
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
-      <div className="mk-chassis overflow-hidden rounded-2xl">
-        {/* Top bezel */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dfdcd3] bg-[var(--chassis-bar)] px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5" aria-hidden="true">
-              <span className="size-2.5 rounded-full bg-[#ff5f56]" />
-              <span className="size-2.5 rounded-full bg-[#ffbd2e]" />
-              <span className="size-2.5 rounded-full bg-[#27c93f]" />
-            </div>
+    <div className="flex min-h-screen w-full flex-col bg-[var(--chassis)]">
+      {/* Top hardware header */}
+      <header className="w-full border-b border-[#d6d3c9] bg-[var(--chassis-bar)]">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="size-2.5 rounded-[2px] bg-[#e85616]"
+              aria-hidden="true"
+            />
             <h1 className="text-xs font-bold tracking-[0.12em] text-[#1d1e22] sm:text-sm">
               SHIPSTATUS // CONSOLE
             </h1>
@@ -342,14 +341,15 @@ export default function DashboardPage() {
               SIGN OUT
             </Button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <div className="flex flex-col gap-4 p-4 sm:p-5">
-          {/* 4-channel hardware switchboard */}
-          <section
-            aria-label="Service switchboard"
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-5 py-6 sm:px-8 sm:py-8">
+        {/* 4-channel hardware switchboard */}
+        <section
+          aria-label="Service switchboard"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
             {services.map((svc) => {
               const online = svc.state === "online";
               return (
@@ -654,8 +654,7 @@ export default function DashboardPage() {
               </div>
             </section>
           </div>
-        </div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

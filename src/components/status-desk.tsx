@@ -166,22 +166,21 @@ export function StatusDesk({
     : `ALL CHANNELS · ${onlineCount}/${services.length} OPERATIONAL · ${visibleUpdates.length} ENTRIES`;
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
-      <div className="mk-chassis overflow-hidden rounded-2xl">
-        {/* Top hardware bezel */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dfdcd3] bg-[var(--chassis-bar)] px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5" aria-hidden="true">
-              <span className="size-2.5 rounded-full bg-[#ff5f56]" />
-              <span className="size-2.5 rounded-full bg-[#ffbd2e]" />
-              <span className="size-2.5 rounded-full bg-[#27c93f]" />
-            </div>
+    <div className="flex min-h-screen w-full flex-col bg-[var(--chassis)]">
+      {/* Top hardware header */}
+      <header className="w-full border-b border-[#d6d3c9] bg-[var(--chassis-bar)]">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="size-2.5 rounded-[2px] bg-[#e85616]"
+              aria-hidden="true"
+            />
             <h1 className="text-xs font-bold tracking-[0.12em] text-[#1d1e22] sm:text-sm">
               SHIPSTATUS // MK-1
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px] tracking-[0.06em] text-[#5c5b55]">
+          <div className="flex flex-wrap items-center gap-2.5 text-[11px] tracking-[0.06em] text-[#5c5b55]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#1d1e22]">
               <span
                 className={`size-2 rounded-full ${
@@ -205,15 +204,16 @@ export function StatusDesk({
               </Link>
             )}
           </div>
-        </header>
+        </div>
+      </header>
 
-        {/* Main deck body */}
-        <div className="flex flex-col gap-4 p-4 sm:p-5">
-          {/* 4-channel hardware modules */}
-          <section
-            aria-label="Service channels"
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
+      {/* Main workspace */}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-5 py-6 sm:px-8 sm:py-8">
+        {/* 4-channel hardware modules */}
+        <section
+          aria-label="Service channels"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
             {services.map((svc) => {
               const isSelected = selectedId === svc.id;
               return (
@@ -261,11 +261,11 @@ export function StatusDesk({
             })}
           </section>
 
-          {/* Recessed OLED status & release readout */}
-          <section
-            aria-label="Status and release feed"
-            className="mk-oled flex flex-col gap-3.5 rounded-xl p-4 sm:p-5"
-          >
+        {/* Recessed OLED status & release readout */}
+        <section
+          aria-label="Status and release feed"
+          className="mk-oled flex flex-1 flex-col gap-4 rounded-xl p-5 sm:p-6"
+        >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#232825] pb-2.5 text-[11px] tracking-[0.08em] text-[var(--oled-phosphor)]">
               <span>{oledTitle}</span>
               <span>RLS: ANON PUBLIC READ</span>
@@ -322,7 +322,7 @@ export function StatusDesk({
             )}
 
             {/* Hardware function-key filter row */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-[#1c211e] pt-4">
               {(
                 [
                   { id: "all", label: "[F1] ALL UPDATES" },
@@ -359,11 +359,12 @@ export function StatusDesk({
                 </button>
               )}
             </div>
-          </section>
-        </div>
+        </section>
+      </main>
 
-        {isHostedDemo() && (
-          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#dfdcd3] bg-[var(--chassis-bar)] px-4 py-2.5 text-[10px] tracking-[0.05em] text-[#5c5b55] sm:px-5">
+      {isHostedDemo() && (
+        <footer className="w-full border-t border-[#d6d3c9] bg-[var(--chassis-bar)]">
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-[10px] tracking-[0.05em] text-[#5c5b55] sm:px-8">
             <span className="font-bold text-[#26272b]">
               READ-ONLY LIVE DEMO · PUBLIC SIGN-UP DISABLED
             </span>
@@ -379,9 +380,9 @@ export function StatusDesk({
               </a>{" "}
               (<code>npm install &amp;&amp; aws amplifygen3 local run</code>)
             </span>
-          </footer>
-        )}
-      </div>
-    </main>
+          </div>
+        </footer>
+      )}
+    </div>
   );
 }
