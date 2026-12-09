@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { backend, friendlyAuthError } from "@/lib/backend";
+import { backend, friendlyAuthError, isHostedDemo } from "@/lib/backend";
 
 type AuthMode = "signin" | "signup" | "reset";
 
@@ -147,6 +147,31 @@ export default function LoginPage() {
               ))}
             </div>
           </div>
+
+          {isHostedDemo() && (
+            <div className="rounded-xl border border-[#dfcfa8] bg-[#fbf6ea] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#5e471a]">
+              <div className="font-bold tracking-[0.06em] text-[#3d2d0d]">
+                READ-ONLY LIVE DEMO · PUBLIC SIGN-UP DISABLED
+              </div>
+              <p className="mt-0.5">
+                Sign-up is turned off on production so the tutorial demo stays
+                clean. To test sign-up, Postgres 17, and RLS yourself, clone{" "}
+                <a
+                  href="https://github.com/flaviocopes/shipstatus"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-[#b93d08] underline underline-offset-2"
+                >
+                  flaviocopes/shipstatus
+                </a>{" "}
+                and run{" "}
+                <code className="rounded bg-[#efe6cf] px-1 py-0.5 text-[10px]">
+                  npm install &amp;&amp; aws amplifygen3 local run
+                </code>
+                .
+              </p>
+            </div>
+          )}
 
           {checking ? (
             <div className="rounded-xl border border-[#d9d6cc] bg-[#f8f7f3] p-6 text-center text-xs tracking-[0.06em] text-[#6d6b63]">

@@ -16,6 +16,11 @@ export function isBackendConfigured() {
   return Boolean(url && key);
 }
 
+export function isHostedDemo() {
+  const { url } = getBackendConfig();
+  return url.includes("shipstatus.backend.amplify.app");
+}
+
 export function backend(): BackendClient {
   if (!client) {
     const { url, key } = getBackendConfig();
@@ -39,6 +44,8 @@ export function friendlyAuthError(code?: string, fallback?: string): string {
       return "Password must be at least 8 characters long.";
     case "EMAIL_NOT_VERIFIED":
       return "Please verify your email address before signing in.";
+    case "EMAIL_PASSWORD_SIGN_UP_DISABLED":
+      return "Public sign-up is disabled on the live demo. Clone flaviocopes/shipstatus and run `npm install && aws amplifygen3 local run` to test sign-up locally.";
     case "over_request_rate_limit":
       return "Too many requests in a short window. Wait a minute and try again.";
     default:

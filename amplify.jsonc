@@ -1,7 +1,17 @@
 {
   "name": "shipstatus",
   "env": {
-    "production": {},
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "ShipStatus",
+          "emailAndPassword": {
+            "enabled": true,
+            "disableSignUp": true
+          }
+        }
+      }
+    },
     "preview": {}
   },
   "deploy": {

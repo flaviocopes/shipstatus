@@ -53,4 +53,4 @@ aws amplifygen3 create
 aws amplifygen3 deploy
 ```
 
-> Note: `amplify.jsonc` leaves self-sign-up enabled so anyone trying the tutorial can test `/login`. For a real internal status page, set `"disableSignUp": true` under `backend.auth.emailAndPassword` or restrict `services_auth_update` to an `admins` table.
+> Note: Root `backend.auth` in `amplify.jsonc` leaves self-sign-up enabled for `local run` and `preview` so anyone cloning the repo can test `/login` and RLS locally, while `env.production.backend.auth` sets `"disableSignUp": true` to keep the live demo read-only. For a production app with public sign-ups, remove `disableSignUp` (and enable `"requireEmailVerification": true`) and restrict `services_auth_update` to an `admins` table.

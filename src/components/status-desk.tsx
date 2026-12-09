@@ -10,7 +10,7 @@ import type {
   UpdateKind,
   UpdateSeverity,
 } from "@/data/status";
-import { backend, isBackendConfigured } from "@/lib/backend";
+import { backend, isBackendConfigured, isHostedDemo } from "@/lib/backend";
 
 type FilterKind = "all" | UpdateKind | "critical";
 
@@ -361,6 +361,26 @@ export function StatusDesk({
             </div>
           </section>
         </div>
+
+        {isHostedDemo() && (
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#dfdcd3] bg-[var(--chassis-bar)] px-4 py-2.5 text-[10px] tracking-[0.05em] text-[#5c5b55] sm:px-5">
+            <span className="font-bold text-[#26272b]">
+              READ-ONLY LIVE DEMO · PUBLIC SIGN-UP DISABLED
+            </span>
+            <span>
+              TRY FULL CONSOLE LOCALLY:{" "}
+              <a
+                href="https://github.com/flaviocopes/shipstatus"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-[#b93d08] underline underline-offset-2 hover:text-[#e85616]"
+              >
+                github.com/flaviocopes/shipstatus
+              </a>{" "}
+              (<code>npm install &amp;&amp; aws amplifygen3 local run</code>)
+            </span>
+          </footer>
+        )}
       </div>
     </main>
   );
