@@ -7,7 +7,7 @@ A Next.js 16 + Tailwind CSS v4 + shadcn/ui status and release board built on [AW
 
 ## Run locally (zero AWS cost)
 
-You need Node.js 22.12+, the latest AWS CLI v2 (`aws amplifygen3`), and Docker, OrbStack, or Finch running.
+You need Node.js 24+, the latest AWS CLI v2 (`aws amplifygen3`), and Docker, OrbStack, or Finch running.
 
 ```bash
 git clone https://github.com/flaviocopes/shipstatus
